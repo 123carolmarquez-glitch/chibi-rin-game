@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Un pequeño minijuego para compartir: juega, conversa y desbloquea regalos con Chibi Rin.">
+  <title>Chibi Rin Itoshi — Minijuego</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11131a;
+      --card: #1a1d28;
+      --card-hover: #242938;
+      --primary: #3b82f6;
+      --accent: #06b6d4;
+      --pink: #f43f5e;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 14px;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at top, #1c2232 0, var(--bg) 58%);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .app {
+      width: min(100%, 440px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #2e3446;
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: 0 18px 55px #0008;
+    }
+
+    .top-bar, .top-btns, .meter-header, .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .title { color: var(--accent); font-size: 16px; font-weight: 800; }
+    .top-btns { justify-content: flex-end; }
+    .icon-btn, .tab-btn, .act-btn, .chat-option, .gift-item, .shoot-btn, .close-btn {
+      border: 1px solid #323a52;
+      color: var(--text);
+      background: var(--card-hover);
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      padding: 7px 9px;
+      border-radius: 11px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover, .act-btn:hover, .chat-option:hover { border-color: var(--accent); }
+    button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
+
+    .speech-bubble {
+      min-height: 56px;
+      padding: 12px 14px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #323a52;
+      border-radius: 16px;
+      background: #222736;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .character-stage {
+      height: 215px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      border-radius: 18px;
+      background: radial-gradient(circle, #06b6d41f 0, transparent 70%);
+    }
+
+    .character-stage::before {
+      content: "";
+      width: 164px;
+      height: 164px;
+      position: absolute;
+      border: 2px dashed #67e8f933;
+      border-radius: 50%;
+      animation: spin 30s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .chibi-svg {
+      width: 200px;
+      height: 200px;
+      z-index: 1;
+      cursor: pointer;
+      transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
+    }
+    .chibi-svg.bounce { transform: scale(1.06) translateY(-4px); }
+    .floating-heart {
+      position: absolute;
+      z-index: 3;
+      pointer-events: none;
+      animation: float-up .9s ease-out forwards;
+    }
+    @keyframes float-up {
+      to { opacity: 0; transform: translateY(-48px) scale(1.4); }
+    }
+
+    .meters {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid #292e3d;
+      border-radius: 14px;
+      background: #141720;
+    }
+    .meter-header { font-size: 12px; font-weight: 700; }
+    .level { color: #67e8f9; }
+    .bar-bg { width: 100%; height: 8px; overflow: hidden; border-radius: 99px; background: #262b3d; }
+    .bar-fill { width: 0; height: 100%; border-radius: inherit; transition: width .35s ease; }
+    .fill-aff { background: linear-gradient(90deg, #06b6d4, #3b82f6); }
+    .fill-shy { background: linear-gradient(90deg, #fb7185, #e11d48); }
+
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 4px;
+      border: 0;
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tab-btn.active { color: white; background: var(--primary); }
+    .panel { display: none; flex-direction: column; gap: 8px; }
+    .panel.active { display: flex; }
+
+    .actions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .act-btn {
+      min-height: 58px;
+      padding: 8px 5px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 650;
+      text-align: center;
+      transition: transform .15s, background .15s;
+    }
+    .act-btn:active, .shoot-btn:active { transform: scale(.96); }
+    .chat-option {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .penalty-box {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      border-radius: 12px;
+      background: #141720;
+      text-align: center;
+      font-size: 13px;
+    }
+    .goal {
+      height: 105px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+      padding: 8px;
+      border: 2px solid #22c55e;
+      border-radius: 12px;
+      background: linear-gradient(#14532d 0 68%, #166534 68%);
+      position: relative;
+    }
+    .keeper {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      font-size: 25px;
+      transition: left .18s ease;
+      transform: translateX(-50%);
+    }
+    .shoot-btn { padding: 7px 3px; border-radius: 9px; background: #2563eb; font-size: 11px; }
+    .scoreline { min-height: 18px; color: #a5f3fc; font-weight: 700; }
+
+    .modal {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      padding: 18px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      background: #0d0f16f5;
+      backdrop-filter: blur(5px);
+    }
+    .modal.open { display: flex; }
+    .modal-header { font-weight: 800; }
+    .close-btn { width: 30px; height: 30px; border-radius: 50%; font-weight: 800; }
+    .gift-list { display: flex; flex-direction: column; gap: 8px; }
+    .gift-item {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .gift-item.locked { opacity: .48; }
+    .gift-item.equipped { border-color: var(--accent); background: #06b6d426; }
+    .equip-btn {
+      padding: 6px 9px;
+      border: 0;
+      border-radius: 8px;
+      color: #06121a;
+      background: var(--accent);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .small-note { color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top-bar">
+      <div class="title">Chibi Rin Itoshi</div>
+      <div class="top-btns">
+        <button class="icon-btn" id="giftModalBtn" type="button" aria-label="Abrir regalos">🎁 <span id="giftCount">0</span>/3</button>
+        <button class="icon-btn" id="audioBtn" type="button" aria-pressed="false">🔇 Audio</button>
+      </div>
+    </header>
+
+    <div class="speech-bubble" id="dialogue" aria-live="polite">«Tch... ¿Qué miras tanto? No soy lindo.»</div>
+
+    <section class="character-stage" aria-label="Rin, tu compañero chibi">
+      <svg id="chibiSvg" class="chibi-svg" viewBox="0 0 220 220" role="img" aria-label="Dibujo de Rin con un búho de peluche">
+        <circle cx="110" cy="115" r="82" fill="none" stroke="#2a3146" stroke-width="2" stroke-dasharray="6 6"/>
+        <g id="accCrown" style="display:none">
+          <polygon points="85,32 95,14 110,26 125,14 135,32" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+        </g>
+        <path d="M72,148 Q110,138 148,148 L156,195 L64,195 Z" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
+        <path d="M84,146 L104,195 M136,146 L116,195" stroke="#e11d48" stroke-width="4"/>
+        <text x="110" y="180" fill="#fff" font-size="13" font-weight="bold" text-anchor="middle">P.X.G</text>
+        <rect x="65" y="45" width="90" height="88" rx="40" fill="#ffe4d6" stroke="#2d232e" stroke-width="3"/>
+        <g id="blushGroup" opacity="0">
+          <ellipse cx="83" cy="103" rx="10" ry="5" fill="#fb7185" opacity=".75"/>
+          <ellipse cx="137" cy="103" rx="10" ry="5" fill="#fb7185" opacity=".75"/>
+          <path d="M79 101l3 4m2-4 3 4m46-4 3 4m2-4 3 4" stroke="#e11d48" stroke-width="1.5"/>
+        </g>
+        <g id="eyesNormal">
+          <ellipse cx="88" cy="90" rx="9" ry="11" fill="#0f172a"/>
+          <ellipse cx="88" cy="92" rx="7" ry="8" fill="#06b6d4"/>
+          <circle cx="85" cy="87" r="3" fill="#fff"/>
+          <ellipse cx="132" cy="90" rx="9" ry="11" fill="#0f172a"/>
+          <ellipse cx="132" cy="92" rx="7" ry="8" fill="#06b6d4"/>
+          <circle cx="129" cy="87" r="3" fill="#fff"/>
+          <path d="M84 102l-1 4m7-4v4m40-4v4m6-4 1 4" stroke="#0f172a" stroke-width="2"/>
+        </g>
+        <g id="eyesHappy" style="display:none">
+          <path d="M78 92q10-12 20 0m24 0q10-12 20 0" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+        </g>
+        <path d="M77 76l20 4m46-4-20 4" stroke="#134e4a" stroke-width="3" stroke-linecap="round"/>
+        <path id="mouth" d="M104 114q6-4 12 0" fill="none" stroke="#2d232e" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M58 85C54 42 85 25 112 28c30-3 56 17 50 60-6-16-14-24-20-10-6-18-17-20-24-2-8-21-20-20-28 1-8-17-20-11-32 8z" fill="#134e4a" stroke="#092927" stroke-width="3"/>
+        <path d="M108 28q6-12 14-6-7 2-9 7" fill="#134e4a" stroke="#092927" stroke-width="2"/>
+        <g id="owlPlush" transform="translate(32 132)">
+          <rect y="10" width="52" height="48" rx="22" fill="#92400e" stroke="#451a03" stroke-width="2.5"/>
+          <ellipse cx="26" cy="38" rx="18" ry="16" fill="#fde68a"/>
+          <circle cx="17" cy="20" r="8" fill="#fff" stroke="#451a03" stroke-width="2"/>
+          <circle cx="17" cy="20" r="4" fill="#0f172a"/>
+          <circle cx="35" cy="20" r="8" fill="#fff" stroke="#451a03" stroke-width="2"/>
+          <circle cx="35" cy="20" r="4" fill="#0f172a"/>
+          <path d="M23 25h6l-3 6z" fill="#f59e0b"/>
+          <text x="26" y="39" fill="#451a03" font-size="7.5" font-weight="bold" text-anchor="middle">#1 RIN</text>
+          <text x="26" y="47" fill="#451a03" font-size="7.5" font-weight="bold" text-anchor="middle">FAN</text>
+        </g>
+        <g id="accScarf" style="display:none">
+          <rect x="74" y="132" width="72" height="14" rx="7" fill="#06b6d4" stroke="#0e7490" stroke-width="2"/>
+          <rect x="122" y="142" width="14" height="32" rx="5" fill="#06b6d4" stroke="#0e7490" stroke-width="2"/>
+        </g>
+        <g id="accBall" style="display:none" transform="translate(152 155)">
+          <circle cx="20" cy="20" r="18" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+          <polygon points="20,10 28,16 25,25 15,25 12,16" fill="#0f172a"/>
+        </g>
+      </svg>
+    </section>
+
+    <section class="meters" aria-label="Progreso">
+      <div class="meter-row">
+        <div class="meter-header"><span>💙 Afinidad</span><span id="affinityText">0 / 100</span></div>
+        <div class="bar-bg"><div id="affinityBar" class="bar-fill fill-aff"></div></div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-header"><span>🌸 Vergüenza</span><span id="shynessText">0%</span></div>
+        <div class="bar-bg"><div id="shynessBar" class="bar-fill fill-shy"></div></div>
+      </div>
+      <div class="meter-header"><span>Nivel</span><span class="level" id="levelText">Novato ⚽</span></div>
+    </section>
+
+    <nav class="tabs" aria-label="Acciones del juego">
+      <button class="tab-btn active" type="button" data-tab="play">⚽ Jugar</button>
+      <button class="tab-btn" type="button" data-tab="chat">💬 Hablar</button>
+      <button class="tab-btn" type="button" data-tab="penalty">🥅 Penaltis</button>
+    </nav>
+
+    <section class="panel active" id="playPanel">
+      <div class="actions-grid">
+        <button class="act-btn" type="button" data-action="tap">👋 Saludar</button>
+        <button class="act-btn" type="button" data-action="compliment">✨ Elogiar</button>
+        <button class="act-btn" type="button" data-action="practice">⚽ Practicar</button>
+      </div>
+    </section>
+
+    <section class="panel" id="chatPanel">
+      <button class="chat-option" type="button" data-chat="Tu último gol fue increíble.">«Tu último gol fue increíble.»</button>
+      <button class="chat-option" type="button" data-chat="¿Me enseñas a tirar como tú?">«¿Me enseñas a tirar como tú?»</button>
+      <button class="chat-option" type="button" data-chat="El búho de peluche es adorable.">«El búho de peluche es adorable.»</button>
+    </section>
+
+    <section class="panel" id="penaltyPanel">
+      <div class="penalty-box">
+        <strong>¡Tira un penalti!</strong>
+        <div class="goal" aria-label="Portería">
+          <span class="keeper" id="keeper" aria-label="Portero">🧤</span>
+          <button class="shoot-btn" type="button" data-shot="left">⬅ Izquierda</button>
+          <button class="shoot-btn" type="button" data-shot="center">⬆ Centro</button>
+          <button class="shoot-btn" type="button" data-shot="right">Derecha ➡</button>
+        </div>
+        <div class="scoreline" id="scoreline" aria-live="polite">Elige dónde tirar.</div>
+      </div>
+    </section>
+
+    <div class="modal" id="giftModal" role="dialog" aria-modal="true" aria-labelledby="giftTitle">
+      <div class="modal-header">
+        <span id="giftTitle">🎁 Regalos y accesorios</span>
+        <button class="close-btn" id="closeGiftBtn" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <p class="small-note">Gana afinidad para desbloquear regalos. ¡Tu progreso se guarda en este dispositivo!</p>
+      <div class="gift-list" id="giftList"></div>
+    </div>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "chibi-rin-game-v1";
+    const gifts = [
+      { id: "scarf", name: "🧣 Bufanda turquesa", threshold: 20, element: "accScarf" },
+      { id: "ball", name: "⚽ Balón especial", threshold: 50, element: "accBall" },
+      { id: "crown", name: "👑 Corona de campeón", threshold: 85, element: "accCrown" }
+    ];
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return {
+          affinity: Number.isFinite(saved.affinity) ? Math.min(100, Math.max(0, saved.affinity)) : 0,
+          shyness: Number.isFinite(saved.shyness) ? Math.min(100, Math.max(0, saved.shyness)) : 0,
+          equipped: gifts.some(gift => gift.id === saved.equipped) ? saved.equipped : null,
+          goals: Number.isFinite(saved.goals) ? Math.max(0, saved.goals) : 0
+        };
+      } catch {
+        return { affinity: 0, shyness: 0, equipped: null, goals: 0 };
+      }
+    }
+
+    const state = loadState();
+    const dialogue = document.getElementById("dialogue");
+    const chibi = document.getElementById("chibiSvg");
+    const modal = document.getElementById("giftModal");
+    let audioEnabled = false;
+    let audioContext;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (error) {
+        console.warn("No se pudo guardar el progreso localmente.", error);
+      }
+    }
+
+    function say(text) {
+      dialogue.textContent = text;
+    }
+
+    function render() {
+      document.getElementById("affinityText").textContent = `${state.affinity} / 100`;
+      document.getElementById("affinityBar").style.width = `${state.affinity}%`;
+      document.getElementById("shynessText").textContent = `${state.shyness}%`;
+      document.getElementById("shynessBar").style.width = `${state.shyness}%`;
+      const unlocked = gifts.filter(gift => state.affinity >= gift.threshold).length;
+      document.getElementById("giftCount").textContent = unlocked;
+      document.getElementById("levelText").textContent =
+        state.affinity >= 85 ? "Leyenda 🏆" : state.affinity >= 50 ? "Titular ⭐" : state.affinity >= 20 ? "Promesa ⚽" : "Novato ⚽";
+
+      document.getElementById("blushGroup").setAttribute("opacity", state.shyness >= 25 ? "1" : "0");
+      document.getElementById("eyesNormal").style.display = state.affinity >= 50 ? "none" : "block";
+      document.getElementById("eyesHappy").style.display = state.affinity >= 50 ? "block" : "none";
+      gifts.forEach(gift => {
+        document.getElementById(gift.element).style.display = state.equipped === gift.id ? "block" : "none";
+      });
+      renderGifts();
+      saveState();
+    }
+
+    function renderGifts() {
+      const list = document.getElementById("giftList");
+      list.replaceChildren();
+      gifts.forEach(gift => {
+        const unlocked = state.affinity >= gift.threshold;
+        const row = document.createElement("div");
+        row.className = `gift-item${unlocked ? "" : " locked"}${state.equipped === gift.id ? " equipped" : ""}`;
+        const label = document.createElement("span");
+        label.textContent = unlocked ? gift.name : `${gift.name} · 🔒 ${gift.threshold} afinidad`;
+        row.append(label);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "equip-btn";
+        button.disabled = !unlocked;
+        button.textContent = state.equipped === gift.id ? "Puesto" : "Equipar";
+        button.addEventListener("click", () => {
+          state.equipped = state.equipped === gift.id ? null : gift.id;
+          say(state.equipped ? `Rin se prueba el regalo. «No está mal...»` : "Rin se quitó el accesorio.");
+          render();
+        });
+        row.append(button);
+        list.append(row);
+      });
+    }
+
+    function changeStats(affinity, shyness, message) {
+      const previousUnlocked = gifts.filter(gift => state.affinity >= gift.threshold).length;
+      state.affinity = Math.min(100, state.affinity + affinity);
+      state.shyness = Math.min(100, Math.max(0, state.shyness + shyness));
+      say(message);
+      if (gifts.filter(gift => state.affinity >= gift.threshold).length > previousUnlocked) {
+        say(`${message} ¡Rin desbloqueó un regalo! 🎁`);
+      }
+      animateChibi();
+      render();
+      playTone();
+    }
+
+    function animateChibi() {
+      chibi.classList.remove("bounce");
+      void chibi.getBoundingClientRect();
+      chibi.classList.add("bounce");
+      window.setTimeout(() => chibi.classList.remove("bounce"), 350);
+    }
+
+    function playTone() {
+      if (!audioEnabled) return;
+      try {
+        audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.frequency.value = 660;
+        gain.gain.setValueAtTime(0.06, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.12);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.12);
+      } catch (error) {
+        console.warn("El audio no está disponible en este navegador.", error);
+      }
+    }
+
+    chibi.addEventListener("click", event => {
+      changeStats(2, 1, "Rin: «¿Qué haces? ...Bueno, hola.»");
+      const heart = document.createElement("span");
+      heart.className = "floating-heart";
+      heart.textContent = "💙";
+      heart.style.left = `${event.offsetX}px`;
+      heart.style.top = `${event.offsetY}px`;
+      chibi.parentElement.append(heart);
+      heart.addEventListener("animationend", () => heart.remove(), { once: true });
+    });
+
+    document.querySelectorAll("[data-action]").forEach(button => {
+      button.addEventListener("click", () => {
+        const actions = {
+          tap: [3, 1, "Rin: «Tch... Hola.»"],
+          compliment: [6, 12, "Rin: «N-no digas cosas raras... Gracias.»"],
+          practice: [5, -2, "¡Buen entrenamiento! Rin asiente, satisfecho."]
+        };
+        changeStats(...actions[button.dataset.action]);
+      });
+    });
+
+    document.querySelectorAll("[data-chat]").forEach((button, index) => {
+      button.addEventListener("click", () => {
+        const replies = [
+          "Rin: «Lo sé. Pero todavía puedo hacerlo mejor.»",
+          "Rin: «Mira bien. No pienso repetirlo.»",
+          "Rin: «Es mi compañero. ...Y sí, es adorable.»"
+        ];
+        changeStats(index === 2 ? 5 : 4, index === 2 ? 8 : 3, replies[index]);
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(tab => tab.classList.toggle("active", tab === button));
+        document.querySelectorAll(".panel").forEach(panel => panel.classList.toggle("active", panel.id === `${button.dataset.tab}Panel`));
+      });
+    });
+
+    document.querySelectorAll("[data-shot]").forEach(button => {
+      button.addEventListener("click", () => {
+        const positions = ["left", "center", "right"];
+        const keeper = positions[Math.floor(Math.random() * positions.length)];
+        document.getElementById("keeper").style.left = `${positions.indexOf(keeper) * 50 + 25}%`;
+        if (button.dataset.shot === keeper) {
+          document.getElementById("scoreline").textContent = "¡El portero la atajó! Inténtalo otra vez.";
+          say("Rin: «Concentra el tiro. Puedes hacerlo.»");
+        } else {
+          state.goals += 1;
+          document.getElementById("scoreline").textContent = `¡GOL! Goles: ${state.goals} ⚽`;
+          changeStats(8, 0, "Rin: «Buen tiro. No estuvo mal.»");
+        }
+        saveState();
+      });
+    });
+
+    document.getElementById("giftModalBtn").addEventListener("click", () => {
+      renderGifts();
+      modal.classList.add("open");
+      document.getElementById("closeGiftBtn").focus();
+    });
+    document.getElementById("closeGiftBtn").addEventListener("click", () => {
+      modal.classList.remove("open");
+      document.getElementById("giftModalBtn").focus();
+    });
+    document.getElementById("audioBtn").addEventListener("click", event => {
+      audioEnabled = !audioEnabled;
+      event.currentTarget.textContent = audioEnabled ? "🔊 Audio" : "🔇 Audio";
+      event.currentTarget.setAttribute("aria-pressed", String(audioEnabled));
+      if (audioEnabled) playTone();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && modal.classList.contains("open")) modal.classList.remove("open");
+    });
+
+    render();
+  </script>
+</body>
+</html>
